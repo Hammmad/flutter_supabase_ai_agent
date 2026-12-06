@@ -84,7 +84,7 @@ erDiagram
 - **Policies:** select and update only your own row
 - **Trigger:** `private.handle_new_user()` creates the row on signup
 
-#### ⬜ `workspaces` (`02_workspaces.sql`)
+#### ✅ `workspaces` (`02_workspaces.sql`)
 
 | Column | Type | Rules |
 |---|---|---|
@@ -102,7 +102,7 @@ erDiagram
   - update / delete: owner only
 - **Trigger:** after insert, add the creator to `workspace_members` as `owner`
 
-#### ⬜ `workspace_members` (`02_workspaces.sql`)
+#### ✅ `workspace_members` (`02_workspaces.sql`)
 
 | Column | Type | Rules |
 |---|---|---|
@@ -204,8 +204,8 @@ erDiagram
 - [x] SQL lessons 1–4 (select, create table, insert/update/delete, the locks)
 - [x] `01_profiles.sql`: table, grants, RLS, signup trigger, backfill
 - [x] Verified: trigger, cascade, a second user can't see the first user's row, Security Advisor clean
-- [ ] `02_workspaces.sql`: `workspaces`, `workspace_members`, `is_member()`, owner trigger
-- [ ] Verify 02 with two users: create, read, rename, delete, and confirm one can't see the other's workspace
+- [x] `02_workspaces.sql`: `workspaces`, `workspace_members`, `is_member()`, owner trigger
+- [x] Verify 02 with two users: create, read, rename, delete, and confirm one can't see the other's workspace
 - [ ] Write a short `docs/decisions.md` entry for each security decision
 
 ### Milestone 2: Flutter auth and workspaces ⬜
