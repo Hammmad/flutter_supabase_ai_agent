@@ -15,6 +15,8 @@ Work in progress, built in milestones:
 3. Private storage and an AI agent Edge Function with tool calling
 4. Chat UI with streaming, CI and an architecture diagram
 
+See [docs/ROADMAP.md](docs/ROADMAP.md) for the database design and progress.
+
 ## Running locally
 
 1. Copy `env.example.json` to `env.json` and fill in your Supabase project
