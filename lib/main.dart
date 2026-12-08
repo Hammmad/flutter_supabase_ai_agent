@@ -28,7 +28,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Supabase Example',
+      title: 'AI Workspace',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       home: SupabaseConfig.isConfigured

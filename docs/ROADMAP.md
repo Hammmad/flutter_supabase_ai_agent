@@ -210,10 +210,11 @@ erDiagram
 
 ### Milestone 2: Flutter auth and workspaces ⬜
 - [x] Sign in and sign up screens, AuthGate
-- [ ] Show the profile `display_name` on the home screen
-- [ ] Create a workspace, list my workspaces, switch between them
-- [ ] Repository layer that maps `PostgrestException` codes (23514, 23503, 42501) to friendly errors
-- [ ] Prove RLS from the app: Bob can't open Hammad's workspace by id
+- [x] Show the profile `display_name` on the home screen
+- [x] Create a workspace, list my workspaces, open one
+- [x] Repository layer that maps `PostgrestException` codes (23514, 23503, 42501) to friendly errors
+- [x] Prove RLS from the app: Bob's list shows none of Hammad's workspaces
+- [ ] Prove RLS by id: opening another user's workspace by URL shows "not found" (needs routing, M4)
 - [ ] Run on Android, which needs `flutter doctor --android-licenses` first
 
 ### Milestone 3: documents, RAG and the AI agent ⬜
