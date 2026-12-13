@@ -236,6 +236,8 @@ is committed at `supabase/functions/api/openapi.json`.
 
 **Conventions**
 - JSON in camelCase (`ownerId`, `createdAt`); the API maps from snake_case columns.
+- Lists are wrapped: `{ "items": [...] }`, so pagination can be added later without a breaking change.
+- `POST` that creates returns **201** with the new resource; `DELETE` returns **204** with no body.
 - Errors are always `{ "error": { "code": "...", "message": "..." } }` with
   400 (validation), 401 (no or bad JWT), 403, 404, 409 (conflict), 500.
 - A row hidden by RLS returns **404, not 403**, so the API never confirms
@@ -272,7 +274,7 @@ is committed at `supabase/functions/api/openapi.json`.
 Each step starts with its API lesson (section 5). After a demo, you write
 the code and I review it, the same way as the SQL track.
 
-- [ ] API lessons 1–3, then the `api` Edge Function skeleton: Hono router, JSON error format, `GET /v1/health`
+- [x] API lessons 1–3, then the `api` Edge Function skeleton: Hono router, JSON error format, `GET /v1/health`
 - [ ] API lesson 4 → auth middleware: check the JWT and read the user id
 - [ ] API lesson 5 → DB helper: run SQL in a transaction as the user (`set local role` + claims)
 - [ ] API lesson 6 → workspace and `/v1/me` endpoints with zod schemas. I write `GET` and `POST`; you write `PATCH` and `DELETE`.
@@ -310,8 +312,14 @@ the code and I review it, the same way as the SQL track.
 
 ## 5. Learning tracks
 
-The method for both tracks: a short lesson with a "why", a small exercise,
-**you write and I review**, and hints before answers.
+The goal is to understand the product end to end, well enough to design,
+extend and explain it. It is not to memorise syntax.
+
+- **SQL track:** you wrote the SQL and I reviewed it.
+- **API track:** Claude writes the code. You make the decisions (status
+  codes, who may do what, edge cases), predict results before running,
+  review code for bugs, trace requests end to end, and explain the design
+  back as you would in an interview.
 
 ### SQL track
 - [x] 1. `select`, `where`, `order by`, `count`
@@ -324,14 +332,14 @@ The method for both tracks: a short lesson with a "why", a small exercise,
 ### API track: building endpoints for a frontend team
 | # | Lesson | You practise |
 |---|---|---|
-| 1 | **HTTP and REST:** resources, methods, status codes, idempotency, why 404 instead of 403 | Design the endpoints for a new resource on paper |
-| 2 | **TypeScript for a Dart developer:** types, `async`/`await`, objects, modules, `npm:` imports in Deno | Translate a Dart model and function to TypeScript |
-| 3 | **Your first Edge Function:** request, response, headers, deploying from the dashboard, calling it with curl | Deploy a hello endpoint that echoes a query parameter |
-| 4 | **Routing and middleware with Hono:** route params, one error format, JWT check → 401 | Add a route and a middleware |
-| 5 | **Talking to Postgres as the user:** connection, transaction, `set local role`, claims, mapping rows to JSON | Write the SQL for one endpoint and prove RLS holds through it |
-| 6 | **Validation with zod:** request and response schemas, 400 responses, never trusting the client | Write the schemas and handlers for `PATCH` and `DELETE /v1/workspaces/{id}` |
-| 7 | **The contract:** OpenAPI generated from zod, Swagger UI, versioning, breaking vs non-breaking changes, sharing it with a frontend team | Classify 5 changes as breaking or not, and write the changelog entry |
-| 8 | **Consuming the contract in Flutter:** an `ApiClient`, typed models, error mapping, then Bloc on top | Build the client call and cubit for one endpoint |
+| ✅ 1 | **HTTP and REST:** resources, methods, status codes, idempotency, why 404 instead of 403 | Design the endpoints for a new resource; decide status codes |
+| ✅ 2 | **Reading TypeScript as a Dart developer:** a translation table, and why types vanish at runtime | Read code, don't write it |
+| ✅ 3 | **Your first Edge Function:** the request lifecycle, routing, the error format, CORS, deploying from the dashboard | Deploy it, predict responses, trace a request |
+| 4 | **Auth middleware:** what's inside a JWT, verifying it, 401 | Decide which routes are public; find the bug |
+| 5 | **Talking to Postgres as the user:** connection, transaction, `set local role`, claims | Prove RLS holds through the API with two users |
+| 6 | **Validation with zod:** request and response schemas, 400 responses, never trusting the client | Decide the rules and status codes for `PATCH` and `DELETE`; review the handlers |
+| 7 | **The contract:** OpenAPI generated from zod, Swagger UI, versioning, breaking vs non-breaking changes, sharing it with a frontend team | Classify 5 changes as breaking or not |
+| 8 | **Consuming the contract in Flutter:** an `ApiClient`, typed models, error mapping, then Bloc on top | Trace one tap from the UI to the database and back |
 
 Later lessons follow the features: signed upload URLs (M3b), background
 work and idempotent ingestion (M3c), streaming responses and tool calling (M3d).
