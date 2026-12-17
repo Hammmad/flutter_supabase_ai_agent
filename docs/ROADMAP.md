@@ -277,7 +277,9 @@ the code and I review it, the same way as the SQL track.
 - [x] API lessons 1–3, then the `api` Edge Function skeleton: Hono router, JSON error format, `GET /v1/health`
 - [x] API lesson 4 → auth middleware: check the JWT and read the user id (Verify JWT off: our middleware is the check, so public routes and our 401 format work)
 - [x] API lesson 5 → DB helper: run SQL in a transaction as the user (`set local role` + claims), with `GET /v1/me`, `GET /v1/workspaces` and `GET /v1/workspaces/{id}`
-- [ ] API lesson 6 → workspace and `/v1/me` endpoints with zod schemas. I write `GET` and `POST`; you write `PATCH` and `DELETE`.
+- [x] API lesson 6 → workspace and `/v1/me` endpoints with zod schemas: `POST`, `PATCH`, `DELETE /v1/workspaces` with the 404-before-403 rule
+  - Decision: unknown body fields are dropped, not rejected, so older app versions keep working when a field is removed
+  - Decision: idempotent `POST` (client-generated id) is deferred until the app retries requests
 - [ ] API lesson 7 → generate `openapi.json`, browse it in Swagger UI, and write the versioning rules
 - [ ] Test every endpoint with two users: 401, 400, 404, owner-only rules
 - [ ] API lesson 8 → Flutter `ApiClient` with typed models from the contract; the repositories call it instead of the table API
@@ -337,7 +339,7 @@ extend and explain it. It is not to memorise syntax.
 | ✅ 3 | **Your first Edge Function:** the request lifecycle, routing, the error format, CORS, deploying from the dashboard | Deploy it, predict responses, trace a request |
 | ✅ 4 | **Auth middleware:** what's inside a JWT, verifying it, 401 | Decide which routes are public; find the bug |
 | ✅ 5 | **Talking to Postgres as the user:** connection, transaction, `set local role`, claims | Prove RLS holds through the API with two users |
-| 6 | **Validation with zod:** request and response schemas, 400 responses, never trusting the client | Decide the rules and status codes for `PATCH` and `DELETE`; review the handlers |
+| ✅ 6 | **Validation with zod:** request and response schemas, 400 responses, never trusting the client | Decide the rules and status codes for `PATCH` and `DELETE`; review the handlers |
 | 7 | **The contract:** OpenAPI generated from zod, Swagger UI, versioning, breaking vs non-breaking changes, sharing it with a frontend team | Classify 5 changes as breaking or not |
 | 8 | **Consuming the contract in Flutter:** an `ApiClient`, typed models, error mapping, then Bloc on top | Trace one tap from the UI to the database and back |
 
