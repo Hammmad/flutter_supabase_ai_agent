@@ -8,6 +8,7 @@ import { cors } from "npm:hono@4/cors";
 import { createMiddleware } from "npm:hono@4/factory";
 import { HTTPException } from "npm:hono@4/http-exception";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import postgres from "npm:postgres@3";
 
 // --- Auth -------------------------------------------------------------------
 
@@ -49,6 +50,47 @@ const requireUser = createMiddleware<Env>(async (c, next) => {
   await next();
 });
 
+// --- Database ---------------------------------------------------------------
+
+// A direct Postgres connection. It logs in as the admin role, so every query
+// MUST go through asUser() below, never through `sql` directly.
+const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, {
+  prepare: false, // required by Supabase's connection pooler
+  max: 3, // connections per function instance
+  transform: postgres.camel, // owner_id → ownerId in results
+});
+
+/**
+ * Runs [work] in a transaction as the signed-in user, the same way the
+ * built-in table API does: switch to the `authenticated` role and hand
+ * Postgres the JWT claims. auth.uid(), grants and RLS then apply as usual.
+ *
+ * The `true` in set_config means "for this transaction only". When the
+ * transaction ends, the connection goes back to the pool clean.
+ */
+function asUser<T>(
+  claims: Claims,
+  work: (tx: postgres.TransactionSql) => Promise<T>,
+): Promise<T> {
+  return sql.begin(async (tx) => {
+    await tx`
+      select set_config('role', 'authenticated', true),
+             set_config('request.jwt.claims', ${JSON.stringify(claims)}, true)`;
+    return work(tx);
+  }) as Promise<T>;
+}
+
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Reads a uuid path parameter, or answers 400. */
+function uuidParam(value: string): string {
+  if (!uuidPattern.test(value)) {
+    throw new HTTPException(400, { message: "Invalid id" });
+  }
+  return value;
+}
+
 // --- App --------------------------------------------------------------------
 
 // Supabase passes the function name as the first path segment (/api/...),
@@ -73,10 +115,38 @@ app.get("/v1/health", (c) =>
 
 app.use("/v1/*", requireUser);
 
-// Who am I? For now straight from the token; Lesson 5 reads the profile row.
-app.get("/v1/me", (c) => {
+// My profile. RLS would hide other profiles anyway; the filter states intent.
+app.get("/v1/me", async (c) => {
   const claims = c.get("claims");
-  return c.json({ id: claims.sub, email: claims.email ?? null });
+  const [profile] = await asUser(claims, (tx) => tx`
+    select id, display_name, created_at
+    from public.profiles
+    where id = ${claims.sub}`);
+  if (!profile) throw new HTTPException(404, { message: "Profile not found" });
+  return c.json({ ...profile, email: claims.email ?? null });
+});
+
+// Workspaces I can see. No user filter: the select policy does it.
+app.get("/v1/workspaces", async (c) => {
+  const items = await asUser(c.get("claims"), (tx) => tx`
+    select id, name, owner_id, created_at,
+           case when owner_id = auth.uid() then 'owner' else 'member' end as role
+    from public.workspaces
+    order by created_at`);
+  return c.json({ items });
+});
+
+// One workspace. If RLS hides it, the query finds nothing and we answer 404,
+// so the API never confirms that someone else's workspace exists.
+app.get("/v1/workspaces/:id", async (c) => {
+  const id = uuidParam(c.req.param("id"));
+  const [workspace] = await asUser(c.get("claims"), (tx) => tx`
+    select id, name, owner_id, created_at,
+           case when owner_id = auth.uid() then 'owner' else 'member' end as role
+    from public.workspaces
+    where id = ${id}`);
+  if (!workspace) throw new HTTPException(404, { message: "Workspace not found" });
+  return c.json(workspace);
 });
 
 // --- Errors -----------------------------------------------------------------
