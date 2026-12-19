@@ -301,7 +301,7 @@ the code and I review it, the same way as the SQL track.
 - [x] API lesson 6 → workspace and `/v1/me` endpoints with zod schemas: `POST`, `PATCH`, `DELETE /v1/workspaces` with the 404-before-403 rule
   - Decision: unknown body fields are dropped, not rejected, so older app versions keep working when a field is removed
   - Decision: idempotent `POST` (client-generated id) is deferred until the app retries requests
-- [ ] API lesson 7 → generate `openapi.json`, browse it in Swagger UI, and write the versioning rules
+- [x] API lesson 7 → generate `openapi.json`, browse it in Swagger UI (public on GitHub Pages), and write the versioning rules
 - [ ] Test every endpoint with two users: 401, 400, 404, owner-only rules
 - [ ] API lesson 8 → Flutter `ApiClient` with typed models from the contract; the repositories call it instead of the table API
 - [ ] Bloc: add `flutter_bloc`, provide the repositories once at the top of the app (`RepositoryProvider`), and move the home screen to a `WorkspacesCubit`
