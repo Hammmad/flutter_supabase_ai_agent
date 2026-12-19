@@ -181,6 +181,25 @@ v1.openapi(
   (c) => c.json({ status: "ok" as const, time: new Date().toISOString() }, 200),
 );
 
+// The contract, generated from the route declarations in this file.
+// A copy is committed at supabase/functions/api/openapi.json.
+v1.doc31("/openapi.json", {
+  openapi: "3.1.0",
+  info: {
+    title: "AI Workspace API",
+    version: "1.0.0",
+    description:
+      "REST API for the AI Workspace app. Send `Authorization: Bearer <Supabase access token>`. " +
+      "Errors are always `{ error: { code, message } }`. A resource you may not see returns 404, never 403.",
+  },
+  servers: [{ url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/api/v1` }],
+});
+
+// Interactive docs are NOT served from here: Supabase serves HTML from Edge
+// Functions in a sandbox with scripts blocked. Swagger UI is hosted on
+// GitHub Pages (https://hammmad.github.io/ai-workspace-api/), and locally
+// at web/api-docs.html.
+
 // Everything registered after this line needs a signed-in user.
 v1.use("*", requireUser);
 
@@ -379,7 +398,11 @@ const app = new Hono<Env>().basePath("/api");
 app.use(
   "*",
   cors({
-    origin: ["http://localhost:8085", "http://localhost:3000"],
+    origin: [
+      "http://localhost:8085",
+      "http://localhost:3000",
+      "https://hammmad.github.io", // public Swagger UI
+    ],
     allowHeaders: ["authorization", "content-type", "apikey"],
     allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
   }),

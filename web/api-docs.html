@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Workspace API</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.17.14/swagger-ui.min.css" />
+  <style>body { margin: 0; background: #fff; }</style>
+</head>
+<body>
+  <!--
+    Swagger UI for the api Edge Function's contract.
+    Open it with the spec URL in the query string, for example:
+      http://localhost:8085/api-docs.html?url=https://<project>.supabase.co/functions/v1/api/v1/openapi.json
+    It's served by the Flutter web server because the API allows calls from
+    localhost:8085 (CORS), and Supabase won't run scripts in HTML served
+    from an Edge Function.
+  -->
+  <div id="swagger-ui"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.17.14/swagger-ui-bundle.min.js"></script>
+  <script>
+    const spec = new URLSearchParams(location.search).get("url");
+    if (!spec) {
+      document.getElementById("swagger-ui").innerHTML =
+        "<p style='font-family:sans-serif;padding:24px'>Add <code>?url=https://&lt;project&gt;.supabase.co/functions/v1/api/v1/openapi.json</code> to this page's address.</p>";
+    } else {
+      SwaggerUIBundle({ url: spec, dom_id: "#swagger-ui", persistAuthorization: false });
+    }
+  </script>
+</body>
+</html>

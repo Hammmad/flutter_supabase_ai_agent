@@ -242,6 +242,27 @@ is committed at `supabase/functions/api/openapi.json`.
   400 (validation), 401 (no or bad JWT), 403, 404, 409 (conflict), 500.
 - A row hidden by RLS returns **404, not 403**, so the API never confirms
   that another user's workspace exists.
+- The live contract is public at `GET /v1/openapi.json`. Swagger UI is public at
+  https://hammmad.github.io/ai-workspace-api/ (GitHub Pages), and locally at
+  `web/api-docs.html?url=<spec url>`. It can't be served by the Edge Function itself,
+  because Supabase sandboxes HTML from Edge Functions and blocks its scripts.
+
+**Changing the contract**
+
+Within `/v1`, only non-breaking changes are allowed. A breaking change needs
+`/v2`, with `/v1` kept running until old app versions are gone.
+
+| Non-breaking (allowed in v1) | Breaking (needs v2) |
+|---|---|
+| Add a new endpoint | Remove or rename an endpoint or field |
+| Add an optional request field | Make an optional request field required |
+| Add a response field | Change a field's type or format |
+| Loosen a rule (max 80 → 120) | Tighten a rule (max 80 → 40) |
+| | Add a value to a response enum (old clients may fail to parse it) |
+| | Change a status code or the error format |
+
+After every contract change: bump `info.version` (minor for additions),
+refresh the committed `openapi.json`, and say what changed in the commit message.
 
 ---
 
