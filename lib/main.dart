@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config/supabase_config.dart';
 import 'custom_views/custom_views.dart';
+import 'data/api_client.dart';
+import 'data/profile_repository.dart';
+import 'data/workspace_repository.dart';
 import 'pages/design_system_page.dart';
 import 'pages/home_page.dart';
 import 'pages/login_page.dart';
@@ -27,13 +31,28 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    final app = MaterialApp(
       title: 'AI Workspace',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       home: SupabaseConfig.isConfigured
           ? const AuthGate()
           : const MissingConfigPage(),
+    );
+    if (!SupabaseConfig.isConfigured) return app;
+
+    // Created once for the whole app; cubits get them with context.read().
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider(create: (_) => ApiClient(supabase.auth)),
+        RepositoryProvider(
+          create: (context) => ProfileRepository(context.read<ApiClient>()),
+        ),
+        RepositoryProvider(
+          create: (context) => WorkspaceRepository(context.read<ApiClient>()),
+        ),
+      ],
+      child: app,
     );
   }
 }

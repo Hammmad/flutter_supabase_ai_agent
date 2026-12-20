@@ -303,8 +303,8 @@ the code and I review it, the same way as the SQL track.
   - Decision: idempotent `POST` (client-generated id) is deferred until the app retries requests
 - [x] API lesson 7 → generate `openapi.json`, browse it in Swagger UI (public on GitHub Pages), and write the versioning rules
 - [ ] Test every endpoint with two users: 401, 400, 404, owner-only rules
-- [ ] API lesson 8 → Flutter `ApiClient` with typed models from the contract; the repositories call it instead of the table API
-- [ ] Bloc: add `flutter_bloc`, provide the repositories once at the top of the app (`RepositoryProvider`), and move the home screen to a `WorkspacesCubit`
+- [x] API lesson 8 → Flutter `ApiClient` with typed models from the contract; the repositories call it instead of the table API
+- [x] Bloc: add `flutter_bloc`, provide the repositories once at the top of the app (`RepositoryProvider`), and move the home screen to a `WorkspacesCubit`
 - [ ] Turn off the Data API in the dashboard, then confirm the table API is gone and the app still works
 
 ### Milestone 3b: documents and Storage ⬜
@@ -361,8 +361,8 @@ extend and explain it. It is not to memorise syntax.
 | ✅ 4 | **Auth middleware:** what's inside a JWT, verifying it, 401 | Decide which routes are public; find the bug |
 | ✅ 5 | **Talking to Postgres as the user:** connection, transaction, `set local role`, claims | Prove RLS holds through the API with two users |
 | ✅ 6 | **Validation with zod:** request and response schemas, 400 responses, never trusting the client | Decide the rules and status codes for `PATCH` and `DELETE`; review the handlers |
-| 7 | **The contract:** OpenAPI generated from zod, Swagger UI, versioning, breaking vs non-breaking changes, sharing it with a frontend team | Classify 5 changes as breaking or not |
-| 8 | **Consuming the contract in Flutter:** an `ApiClient`, typed models, error mapping, then Bloc on top | Trace one tap from the UI to the database and back |
+| ✅ 7 | **The contract:** OpenAPI generated from zod, Swagger UI, versioning, breaking vs non-breaking changes, sharing it with a frontend team | Classify 5 changes as breaking or not |
+| ✅ 8 | **Consuming the contract in Flutter:** an `ApiClient`, typed models, error mapping, then Bloc on top | Trace one tap from the UI to the database and back |
 
 Later lessons follow the features: signed upload URLs (M3b), background
 work and idempotent ingestion (M3c), streaming responses and tool calling (M3d).

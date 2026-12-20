@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../custom_views/custom_views.dart';
 import '../data/models/workspace.dart';
-import '../main.dart';
 
 /// Inside one workspace. Documents, Chat and Tasks arrive in Milestone 3.
 class WorkspacePage extends StatelessWidget {
@@ -12,11 +11,10 @@ class WorkspacePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isOwner = workspace.isOwnedBy(supabase.auth.currentUser?.id);
     return Scaffold(
       appBar: AppAppBar(
         title: workspace.name,
-        subtitle: isOwner ? 'Owner' : 'Member',
+        subtitle: workspace.isOwner ? 'Owner' : 'Member',
       ),
       body: const AppEmptyState(
         icon: Icons.construction_outlined,

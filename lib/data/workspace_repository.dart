@@ -1,35 +1,24 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
-
+import 'api_client.dart';
 import 'app_exception.dart';
 import 'models/workspace.dart';
 
 class WorkspaceRepository {
-  WorkspaceRepository(this._client);
+  WorkspaceRepository(this._api);
 
-  final SupabaseClient _client;
+  final ApiClient _api;
 
-  static const _columns = 'id, name, owner_id, created_at';
-
-  /// Workspaces the user can see. There is no user filter here on purpose:
-  /// the select policy returns only workspaces the user owns or belongs to.
+  /// Workspaces the user belongs to: `GET /v1/workspaces`.
   Future<List<Workspace>> fetchMine() => guard(() async {
-    final rows = await _client
-        .from('workspaces')
-        .select(_columns)
-        .order('created_at');
-    return rows.map(Workspace.fromJson).toList();
+    final json = await _api.get('/workspaces');
+    final items = json!['items'] as List<dynamic>;
+    return items
+        .map((item) => Workspace.fromJson(item as Map<String, dynamic>))
+        .toList();
   });
 
-  /// Creates a workspace owned by the signed-in user.
-  ///
-  /// Only `name` is sent: `owner_id` comes from its default, `auth.uid()`,
-  /// and the trigger adds the owner membership row.
+  /// Creates a workspace owned by the signed-in user: `POST /v1/workspaces`.
   Future<Workspace> create(String name) => guard(() async {
-    final row = await _client
-        .from('workspaces')
-        .insert({'name': name.trim()})
-        .select(_columns)
-        .single();
-    return Workspace.fromJson(row);
+    final json = await _api.post('/workspaces', {'name': name.trim()});
+    return Workspace.fromJson(json!);
   });
 }

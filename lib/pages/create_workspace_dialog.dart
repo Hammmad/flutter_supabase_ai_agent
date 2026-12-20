@@ -3,20 +3,20 @@ import 'package:flutter/material.dart';
 import '../custom_views/custom_views.dart';
 import '../data/app_exception.dart';
 import '../data/models/workspace.dart';
-import '../data/workspace_repository.dart';
 
-/// Asks for a name and creates the workspace. Returns it, or null if cancelled.
+/// Asks for a name and calls [create]. Returns the workspace, or null if
+/// cancelled.
 class CreateWorkspaceDialog extends StatefulWidget {
-  const CreateWorkspaceDialog._(this.repository);
+  const CreateWorkspaceDialog._(this.create);
 
-  final WorkspaceRepository repository;
+  final Future<Workspace> Function(String name) create;
 
   static Future<Workspace?> show(
     BuildContext context,
-    WorkspaceRepository repository,
+    Future<Workspace> Function(String name) create,
   ) => showDialog<Workspace>(
     context: context,
-    builder: (_) => CreateWorkspaceDialog._(repository),
+    builder: (_) => CreateWorkspaceDialog._(create),
   );
 
   @override
@@ -42,7 +42,7 @@ class _CreateWorkspaceDialogState extends State<CreateWorkspaceDialog> {
       _error = null;
     });
     try {
-      final workspace = await widget.repository.create(_name.text);
+      final workspace = await widget.create(_name.text);
       if (mounted) Navigator.of(context).pop(workspace);
     } on AppException catch (e) {
       if (mounted) setState(() => _error = e.message);

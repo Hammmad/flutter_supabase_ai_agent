@@ -1,23 +1,15 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
-
+import 'api_client.dart';
 import 'app_exception.dart';
 import 'models/profile.dart';
 
 class ProfileRepository {
-  ProfileRepository(this._client);
+  ProfileRepository(this._api);
 
-  final SupabaseClient _client;
+  final ApiClient _api;
 
-  /// The signed-in user's profile.
-  ///
-  /// RLS already limits `profiles` to the user's own row. The `eq` filter
-  /// states the intent and lets Postgres use the primary key.
+  /// The signed-in user's profile: `GET /v1/me`.
   Future<Profile> fetchMine() => guard(() async {
-    final row = await _client
-        .from('profiles')
-        .select('id, display_name')
-        .eq('id', _client.auth.currentUser!.id)
-        .single();
-    return Profile.fromJson(row);
+    final json = await _api.get('/me');
+    return Profile.fromJson(json!);
   });
 }
