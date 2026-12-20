@@ -143,13 +143,13 @@ erDiagram
 | `workspace_id` | uuid | not null, → `workspaces` on delete cascade |
 | `uploaded_by` | uuid | default `auth.uid()`, → `auth.users` on delete set null |
 | `title` | text | not null, 1–200 chars |
-| `storage_path` | text | not null, unique: `{workspace_id}/{id}.{ext}` |
+| `storage_path` | text | not null, unique, must equal `{workspace_id}/{id}.{ext}` (check) |
 | `mime_type` | text | `'text/plain'` or `'text/markdown'` |
 | `size_bytes` | int | > 0 and ≤ 1 MB |
-| `status` | text | `uploaded` → `processing` → `ready` / `failed` |
+| `status` | text | `pending` → `uploaded` → `processing` → `ready` / `failed` |
 | `created_at` | timestamptz | default `now()` |
 
-- **Grants:** `select`, `insert (workspace_id, title, storage_path, mime_type, size_bytes)`, `delete`
+- **Grants:** `select`, `insert (id, workspace_id, title, storage_path, mime_type, size_bytes)`, `update (status)`, `delete`
 - **Policies:** all actions need `is_member(workspace_id)`
 - **Storage:** a private bucket `documents`. Policies on `storage.objects`
   check `is_member(first folder of the path)`.
@@ -225,6 +225,7 @@ is committed at `supabase/functions/api/openapi.json`.
 | DELETE | `/v1/workspaces/{id}` | Delete (owner only) | M3a |
 | POST | `/v1/workspaces/{id}/documents` | Register a file, get a signed upload URL | M3b |
 | GET | `/v1/workspaces/{id}/documents` | List documents and their status | M3b |
+| POST | `/v1/documents/{id}/complete` | Confirm the upload finished (`pending` → `uploaded`) | M3b |
 | DELETE | `/v1/documents/{id}` | Delete a document and its file | M3b |
 | POST | `/v1/documents/{id}/ingest` | Chunk and embed an uploaded file | M3c |
 | GET | `/v1/workspaces/{id}/messages` | Chat history | M3d |
@@ -308,8 +309,9 @@ you decide, predict, review and trace it.
 - [x] Turn off the Data API in the dashboard, then confirm the table API is gone (`/rest/v1` answers 503, no data) and the app still works
 
 ### Milestone 3b: documents and Storage ⬜
+- [ ] Lesson: why file bytes skip the API, private buckets, signed upload URLs, Storage RLS
 - [ ] `03_documents.sql` plus the private Storage bucket and its policies
-- [ ] Document endpoints: register + signed upload URL, list, delete
+- [ ] Document endpoints: register + signed upload URL, complete, list, delete
 - [ ] Flutter: upload `.txt` / `.md`, list and delete documents (`DocumentsCubit`)
 
 ### Milestone 3c: RAG ingestion ⬜
