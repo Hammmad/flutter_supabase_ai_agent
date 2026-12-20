@@ -24,7 +24,7 @@ type Claims = {
   [key: string]: unknown;
 };
 
-type Env = { Variables: { claims: Claims } };
+type Env = { Variables: { claims: Claims; token: string } };
 
 // Supabase provides these to every Edge Function. The publishable key is
 // enough here: we only use the client to verify tokens, never to read data.
@@ -51,8 +51,20 @@ const requireUser = createMiddleware<Env>(async (c, next) => {
   }
 
   c.set("claims", claims);
+  c.set("token", token);
   await next();
 });
+
+/**
+ * The `documents` bucket, called AS THE USER (their JWT), so Storage checks
+ * the storage.objects policies from 03_documents.sql on every call.
+ */
+function documentsBucket(token: string) {
+  return createClient(Deno.env.get("SUPABASE_URL")!, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  }).storage.from("documents");
+}
 
 // --- Database ---------------------------------------------------------------
 
@@ -116,6 +128,41 @@ const WorkspaceInputSchema = z
   .object({ name: z.string().trim().min(1).max(80).openapi({ example: "Thesis notes" }) })
   .openapi("WorkspaceInput");
 
+const mimeTypes = ["text/plain", "text/markdown"] as const;
+const extensionFor = { "text/plain": "txt", "text/markdown": "md" } as const;
+
+const DocumentSchema = z
+  .object({
+    id: z.uuid(),
+    workspaceId: z.uuid(),
+    title: z.string(),
+    mimeType: z.enum(mimeTypes),
+    sizeBytes: z.int(),
+    status: z.enum(["pending", "uploaded", "processing", "ready", "failed"]),
+    uploadedBy: z.uuid().nullable(),
+    createdAt: z.iso.datetime(),
+  })
+  .openapi("Document");
+
+// Same limits as the documents table and the bucket: 1–200 chars, 1 MB.
+const DocumentInputSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200).openapi({ example: "Meeting notes" }),
+    mimeType: z.enum(mimeTypes),
+    sizeBytes: z.int().min(1).max(1048576),
+  })
+  .openapi("DocumentInput");
+
+const CreatedDocumentSchema = z
+  .object({
+    document: DocumentSchema,
+    upload: z.object({
+      path: z.string(),
+      token: z.string().openapi({ description: "Single-use token for Storage's signed upload" }),
+    }),
+  })
+  .openapi("CreatedDocument");
+
 const IdParams = z.object({
   id: z.uuid().openapi({ param: { name: "id", in: "path" } }),
 });
@@ -142,6 +189,24 @@ type WorkspaceRow = {
 };
 
 const toWorkspace = (row: WorkspaceRow) => ({
+  ...row,
+  createdAt: row.createdAt.toISOString(),
+});
+
+type DocumentRow = {
+  id: string;
+  workspaceId: string;
+  title: string;
+  mimeType: (typeof mimeTypes)[number];
+  sizeBytes: number;
+  status: "pending" | "uploaded" | "processing" | "ready" | "failed";
+  uploadedBy: string | null;
+  createdAt: Date;
+  storagePath: string;
+};
+
+// storagePath stays internal: clients never need to know the file layout.
+const toDocument = ({ storagePath: _, ...row }: DocumentRow) => ({
   ...row,
   createdAt: row.createdAt.toISOString(),
 });
@@ -187,7 +252,7 @@ v1.doc31("/openapi.json", {
   openapi: "3.1.0",
   info: {
     title: "AI Workspace API",
-    version: "1.0.0",
+    version: "1.1.0", // 1.1.0: document endpoints added (non-breaking)
     description:
       "REST API for the AI Workspace app. Send `Authorization: Bearer <Supabase access token>`. " +
       "Errors are always `{ error: { code, message } }`. A resource you may not see returns 404, never 403.",
@@ -383,6 +448,176 @@ v1.openapi(
     await asUser(claims, async (tx) => {
       await requireOwner(tx, id, claims);
       await tx`delete from public.workspaces where id = ${id}`;
+      // The cascade removes the document rows, but not the files: Storage
+      // is a separate service. Remove the workspace's folder too.
+      const bucket = documentsBucket(c.get("token"));
+      const { data: files, error: listError } = await bucket.list(id, { limit: 1000 });
+      if (listError) throw listError;
+      if (files.length > 0) {
+        const { error } = await bucket.remove(files.map((f) => `${id}/${f.name}`));
+        if (error) throw error;
+      }
+    });
+    return c.body(null, 204);
+  },
+);
+
+// --- Routes: documents ------------------------------------------------------
+//
+// Upload flow: the file bytes never pass through this API.
+//   1. POST /workspaces/{id}/documents   → row 'pending' + signed upload token
+//   2. The app uploads straight to Storage with the token
+//   3. POST /documents/{id}/complete     → file checked → 'uploaded'
+
+/** 404 unless the workspace is visible to the caller. */
+async function requireVisibleWorkspace(tx: postgres.TransactionSql, id: string) {
+  const [workspace] = await tx`select 1 from public.workspaces where id = ${id}`;
+  if (!workspace) throw new HTTPException(404, { message: "Workspace not found" });
+}
+
+v1.openapi(
+  createRoute({
+    method: "post",
+    path: "/workspaces/{id}/documents",
+    tags: ["Documents"],
+    summary: "Register a file and get a signed upload token",
+    security: bearer,
+    request: { params: IdParams, ...jsonBody(DocumentInputSchema) },
+    responses: {
+      201: json(CreatedDocumentSchema, "Registered; upload the file with the token"),
+      400: error("Invalid title, type or size"),
+      401: error("Missing or invalid session"),
+      404: error("Workspace not found, or not visible to you"),
+    },
+  }),
+  async (c) => {
+    const { id: workspaceId } = c.req.valid("param");
+    const input = c.req.valid("json");
+    const documentId = crypto.randomUUID();
+    const path = `${workspaceId}/${documentId}.${extensionFor[input.mimeType]}`;
+
+    // One transaction: if Storage refuses to sign, the row is rolled back.
+    const result = await asUser(c.get("claims"), async (tx) => {
+      await requireVisibleWorkspace(tx, workspaceId);
+      const [row] = await tx<DocumentRow[]>`
+        insert into public.documents (id, workspace_id, title, storage_path, mime_type, size_bytes)
+        values (${documentId}, ${workspaceId}, ${input.title}, ${path}, ${input.mimeType}, ${input.sizeBytes})
+        returning id, workspace_id, title, mime_type, size_bytes, status, uploaded_by, created_at, storage_path`;
+      const { data, error } = await documentsBucket(c.get("token")).createSignedUploadUrl(path);
+      if (error) throw error;
+      return { row, token: data.token };
+    });
+
+    return c.json(
+      { document: toDocument(result.row), upload: { path, token: result.token } },
+      201,
+    );
+  },
+);
+
+v1.openapi(
+  createRoute({
+    method: "get",
+    path: "/workspaces/{id}/documents",
+    tags: ["Documents"],
+    summary: "Documents in a workspace, newest first",
+    security: bearer,
+    request: { params: IdParams },
+    responses: {
+      200: json(z.object({ items: z.array(DocumentSchema) }), "The documents"),
+      400: error("Invalid id"),
+      401: error("Missing or invalid session"),
+      404: error("Workspace not found, or not visible to you"),
+    },
+  }),
+  async (c) => {
+    const { id } = c.req.valid("param");
+    const rows = await asUser(c.get("claims"), async (tx) => {
+      await requireVisibleWorkspace(tx, id);
+      return tx<DocumentRow[]>`
+        select id, workspace_id, title, mime_type, size_bytes, status, uploaded_by, created_at, storage_path
+        from public.documents
+        where workspace_id = ${id}
+        order by created_at desc`;
+    });
+    return c.json({ items: rows.map(toDocument) }, 200);
+  },
+);
+
+v1.openapi(
+  createRoute({
+    method: "post",
+    path: "/documents/{id}/complete",
+    tags: ["Documents"],
+    summary: "Confirm the upload finished",
+    description: "Checks that the file is in Storage with the registered size. Safe to repeat.",
+    security: bearer,
+    request: { params: IdParams },
+    responses: {
+      200: json(DocumentSchema, "Confirmed (status 'uploaded' or later)"),
+      400: error("Invalid id"),
+      401: error("Missing or invalid session"),
+      404: error("Document not found, or not visible to you"),
+      409: error("The file is missing or doesn't match the registered size"),
+    },
+  }),
+  async (c) => {
+    const { id } = c.req.valid("param");
+    const row = await asUser(c.get("claims"), async (tx) => {
+      const [doc] = await tx<DocumentRow[]>`
+        select id, workspace_id, title, mime_type, size_bytes, status, uploaded_by, created_at, storage_path
+        from public.documents where id = ${id}`;
+      if (!doc) throw new HTTPException(404, { message: "Document not found" });
+      if (doc.status !== "pending") return doc; // already confirmed: idempotent
+
+      const [folder, fileName] = doc.storagePath.split("/");
+      const { data, error } = await documentsBucket(c.get("token")).list(folder, {
+        search: fileName,
+      });
+      if (error) throw error;
+      const file = data.find((f) => f.name === fileName);
+      if (!file) {
+        throw new HTTPException(409, { message: "The file has not been uploaded yet" });
+      }
+      if (file.metadata?.size !== doc.sizeBytes) {
+        throw new HTTPException(409, { message: "The uploaded file doesn't match the registered size" });
+      }
+
+      const [updated] = await tx<DocumentRow[]>`
+        update public.documents set status = 'uploaded' where id = ${id}
+        returning id, workspace_id, title, mime_type, size_bytes, status, uploaded_by, created_at, storage_path`;
+      return updated;
+    });
+    return c.json(toDocument(row), 200);
+  },
+);
+
+v1.openapi(
+  createRoute({
+    method: "delete",
+    path: "/documents/{id}",
+    tags: ["Documents"],
+    summary: "Delete a document and its file",
+    security: bearer,
+    request: { params: IdParams },
+    responses: {
+      204: { description: "Deleted" },
+      400: error("Invalid id"),
+      401: error("Missing or invalid session"),
+      404: error("Document not found, or not visible to you"),
+    },
+  }),
+  async (c) => {
+    const { id } = c.req.valid("param");
+    await asUser(c.get("claims"), async (tx) => {
+      const [doc] = await tx<{ storagePath: string }[]>`
+        select storage_path from public.documents where id = ${id}`;
+      if (!doc) throw new HTTPException(404, { message: "Document not found" });
+      // Delete the row, then the file, then commit. If Storage fails, the
+      // transaction rolls back and the row comes back: nothing half-deleted.
+      await tx`delete from public.documents where id = ${id}`;
+      const { error } = await documentsBucket(c.get("token")).remove([doc.storagePath]);
+      if (error) throw error;
     });
     return c.body(null, 204);
   },
@@ -427,6 +662,10 @@ app.onError((err, c) => {
   const pgCode = (err as { code?: string }).code;
   if (pgCode === "23514") {
     return c.json({ error: { code: "bad_request", message: "Value not allowed" } }, 400);
+  }
+  if (pgCode === "42501") {
+    // A grant or RLS policy refused the write.
+    return c.json({ error: { code: "forbidden", message: "Not allowed" } }, 403);
   }
   if (pgCode === "23505") {
     return c.json({ error: { code: "conflict", message: "Already exists" } }, 409);

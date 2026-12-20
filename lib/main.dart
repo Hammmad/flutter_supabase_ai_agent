@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config/supabase_config.dart';
 import 'custom_views/custom_views.dart';
 import 'data/api_client.dart';
+import 'data/document_repository.dart';
 import 'data/profile_repository.dart';
 import 'data/workspace_repository.dart';
 import 'pages/design_system_page.dart';
@@ -50,6 +51,10 @@ class MyApp extends StatelessWidget {
         ),
         RepositoryProvider(
           create: (context) => WorkspaceRepository(context.read<ApiClient>()),
+        ),
+        RepositoryProvider(
+          create: (context) =>
+              DocumentRepository(context.read<ApiClient>(), supabase.storage),
         ),
       ],
       child: app,

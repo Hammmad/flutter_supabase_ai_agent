@@ -135,7 +135,7 @@ erDiagram
   `security definer` and `stable`. It avoids infinite RLS recursion when a
   policy on this table reads this same table.
 
-#### ⬜ `documents` (`03_documents.sql`)
+#### ✅ `documents` (`03_documents.sql`)
 
 | Column | Type | Rules |
 |---|---|---|
@@ -308,11 +308,11 @@ you decide, predict, review and trace it.
 - [x] Bloc: add `flutter_bloc`, provide the repositories once at the top of the app (`RepositoryProvider`), and move the home screen to a `WorkspacesCubit`
 - [x] Turn off the Data API in the dashboard, then confirm the table API is gone (`/rest/v1` answers 503, no data) and the app still works
 
-### Milestone 3b: documents and Storage ⬜
-- [ ] Lesson: why file bytes skip the API, private buckets, signed upload URLs, Storage RLS
-- [ ] `03_documents.sql` plus the private Storage bucket and its policies
-- [ ] Document endpoints: register + signed upload URL, complete, list, delete
-- [ ] Flutter: upload `.txt` / `.md`, list and delete documents (`DocumentsCubit`)
+### Milestone 3b: documents and Storage ✅
+- [x] Lesson: why file bytes skip the API, private buckets, signed upload URLs, Storage RLS
+- [x] `03_documents.sql` plus the private Storage bucket and its policies
+- [x] Document endpoints: register + signed upload URL, complete, list, delete
+- [x] Flutter: upload `.txt` / `.md`, list and delete documents (`DocumentsCubit`)
 
 ### Milestone 3c: RAG ingestion ⬜
 - [ ] `04_document_chunks.sql`: pgvector, HNSW index
