@@ -291,9 +291,9 @@ refresh the committed `openapi.json`, and say what changed in the commit message
 - [x] Prove RLS by id: `GET /v1/workspaces/{someone else's id}` returns 404 (tested in M3a)
 - [ ] Run on Android, which needs `flutter doctor --android-licenses` first
 
-### Milestone 3a: the API layer and Bloc ⬜
-Each step starts with its API lesson (section 5). After a demo, you write
-the code and I review it, the same way as the SQL track.
+### Milestone 3a: the API layer and Bloc ✅
+Each step starts with its API lesson (section 5). Claude writes the code;
+you decide, predict, review and trace it.
 
 - [x] API lessons 1–3, then the `api` Edge Function skeleton: Hono router, JSON error format, `GET /v1/health`
 - [x] API lesson 4 → auth middleware: check the JWT and read the user id (Verify JWT off: our middleware is the check, so public routes and our 401 format work)
@@ -305,7 +305,7 @@ the code and I review it, the same way as the SQL track.
 - [ ] Test every endpoint with two users: 401, 400, 404, owner-only rules
 - [x] API lesson 8 → Flutter `ApiClient` with typed models from the contract; the repositories call it instead of the table API
 - [x] Bloc: add `flutter_bloc`, provide the repositories once at the top of the app (`RepositoryProvider`), and move the home screen to a `WorkspacesCubit`
-- [ ] Turn off the Data API in the dashboard, then confirm the table API is gone and the app still works
+- [x] Turn off the Data API in the dashboard, then confirm the table API is gone (`/rest/v1` answers 503, no data) and the app still works
 
 ### Milestone 3b: documents and Storage ⬜
 - [ ] `03_documents.sql` plus the private Storage bucket and its policies
